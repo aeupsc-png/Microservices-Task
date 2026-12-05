@@ -134,9 +134,6 @@ Place genuine screenshots in `screenshots/`:
 - `logs.png`: service startup logs
 - `service-test.png`: successful Gateway API requests and responses, including order creation/retrieval
 
-## Optional Ingress bonus
-Ingress is optional and is not claimed as completed in this submission unless an Ingress manifest is added and all requested host/path routes are tested successfully.
-
 ## Submission layout
 
 ```text
@@ -157,3 +154,60 @@ submission/
 │   └── service-test.png
 └── README.md
 ```
+
+## Optional Bonus: Kubernetes Ingress
+
+### Overview
+The project uses the Minikube NGINX Ingress Controller to expose the
+four microservices through a common hostname: microservices.local.
+
+### Ingress Routes
+
+| Host | Path | Backend Service | Port |
+|---|---|---|---|
+| microservices.local | /api/users | user-service | 3000 |
+| microservices.local | /api/products | product-service | 3001 |
+| microservices.local | /api/orders | order-service | 3002 |
+| microservices.local | / | gateway-service | 3003 |
+
+### URL Rewriting
+The User, Product and Order services use /users, /products and /orders
+internally. NGINX rewrite annotations map the external /api paths to
+these backend paths.
+
+### Setup
+
+Enable the Minikube Ingress addon:
+
+    minikube addons enable ingress
+
+Apply the Ingress configuration:
+
+    kubectl apply -f ingress/microservices-ingress.yaml
+
+Check the routes:
+
+    kubectl get ingress
+    kubectl describe ingress
+
+### Testing
+The following routes were tested through the NGINX Ingress Controller
+using the Host header microservices.local:
+
+- GET /api/users - HTTP 200
+- GET /api/products - HTTP 200
+- GET /api/orders - HTTP 200
+- GET / - HTTP 200
+- POST /api/orders - HTTP 200
+- GET /api/orders after POST - HTTP 200
+
+An order was successfully created and retrieved through the Ingress.
+
+### Local Testing
+A local port-forward to the Ingress controller can be used:
+
+    kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
+
+Example request:
+
+    curl -H "Host: microservices.local" http://127.0.0.1:8080/api/users
