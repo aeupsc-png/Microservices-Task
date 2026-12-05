@@ -1,29 +1,141 @@
 # Skill Test 2: Microservices Kubernetes Deployment
 
 ## Overview
-This assessment extends Skill Test 1 by deploying the four Node.js microservices to Kubernetes using Minikube.
+This project deploys four Node.js microservices to Kubernetes using Minikube.
 
 ## Application components
 
-| Service | Container port | Kubernetes Service |
+| Service | Port | Kubernetes Service |
 |---|---:|---|
 | User Service | 3000 | `user-service` |
 | Product Service | 3001 | `product-service` |
 | Order Service | 3002 | `order-service` |
 | Gateway Service | 3003 | `gateway-service` |
 
-Source application: https://github.com/aeupsc-png/Microservices-Task
+Source repository: https://github.com/aeupsc-png/Microservices-Task
 
-## Assessment objectives
-- Create a Kubernetes Deployment manifest for each microservice.
-- Configure container images, labels, selectors, resource requests and limits.
-- Configure environment variables.
-- Add liveness and readiness probes.
-- Create a corresponding ClusterIP Service for each component.
-- Start Minikube and deploy all resources with `kubectl apply -f`.
-- Validate service discovery and inter-service communication.
-- Document deployment, testing, and troubleshooting.
-- Capture genuine screenshots of pods, logs, and service tests.
+## Kubernetes configuration
+Each service has its own Deployment and ClusterIP Service manifest under `deployments/` and `services/`.
+
+Deployments include:
+- One replica per service
+- Matching application labels and selectors
+- Local Minikube images tagged `:skilltest2`
+- Environment-based container configuration
+- CPU and memory requests and limits
+- HTTP readiness and liveness probes using `/health`
+
+Gateway environment variables:
+- `PORT=3003`
+- `USER_SERVICE_URL=http://user-service:3000`
+- `PRODUCT_SERVICE_URL=http://product-service:3001`
+- `ORDER_SERVICE_URL=http://order-service:3002`
+
+The individual service Deployments set their own `PORT` values.
+
+## Prerequisites
+- Ubuntu/Linux host or Windows with WSL
+- Docker Engine
+- Minikube
+- kubectl
+- Git
+
+## Build and load application images
+Run from the repository root:
+
+```bash
+docker build -t user-service:skilltest2 ./Microservices/user-service
+docker build -t product-service:skilltest2 ./Microservices/product-service
+docker build -t order-service:skilltest2 ./Microservices/order-service
+docker build -t gateway-service:skilltest2 ./Microservices/gateway-service
+
+minikube image load user-service:skilltest2
+minikube image load product-service:skilltest2
+minikube image load order-service:skilltest2
+minikube image load gateway-service:skilltest2
+```
+
+## Start and verify Minikube
+
+```bash
+minikube start --driver=docker --cpus=2 --memory=4096 --disk-size=15g --kubernetes-version=v1.37.0
+minikube status
+kubectl get nodes
+```
+
+If the cluster has already been created and is healthy, do not recreate it.
+
+## Deploy Kubernetes resources
+From the repository root:
+
+```bash
+kubectl apply -f Skill-Test-2-Kubernetes/deployments/
+kubectl apply -f Skill-Test-2-Kubernetes/services/
+kubectl rollout status deployment/user-service
+kubectl rollout status deployment/product-service
+kubectl rollout status deployment/order-service
+kubectl rollout status deployment/gateway-service
+```
+
+## Verify resources and environment variables
+
+```bash
+kubectl get deployments
+kubectl get pods -o wide
+kubectl get services
+kubectl get endpoints
+kubectl get deployments -o jsonpath='{range .items[*]}{.metadata.name}{": "}{range .spec.template.spec.containers[0].env[*]}{.name}{"="}{.value}{" "}{end}{"\n"}{end}'
+```
+
+All four Pods should become Ready, and each Service should have a populated endpoint.
+
+## Test the Gateway and service-to-service communication
+In one terminal:
+
+```bash
+kubectl port-forward service/gateway-service 3003:3003
+```
+
+In another terminal:
+
+```bash
+curl -i http://127.0.0.1:3003/
+curl -i http://127.0.0.1:3003/health
+curl -i http://127.0.0.1:3003/api/users
+curl -i http://127.0.0.1:3003/api/products
+curl -i http://127.0.0.1:3003/api/orders
+curl -i -X POST http://127.0.0.1:3003/api/orders \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":1,"productId":1}'
+curl -i http://127.0.0.1:3003/api/orders
+```
+
+The Gateway calls the backend services using Kubernetes DNS names configured through environment variables. The Order Service stores sample orders in memory, so order data is not persistent across Pod restarts.
+
+## Logs and troubleshooting
+
+```bash
+kubectl logs deployment/user-service
+kubectl logs deployment/product-service
+kubectl logs deployment/order-service
+kubectl logs deployment/gateway-service
+kubectl describe pods
+kubectl get events --sort-by=.metadata.creationTimestamp
+```
+
+- **ImagePullBackOff:** Confirm the image tag exists inside Minikube and matches the Deployment.
+- **CrashLoopBackOff:** Inspect the affected Pod logs and describe output.
+- **Probe failures:** Confirm the application listens on the configured port and responds at `/health`.
+- **Gateway errors:** Confirm backend Pods are Ready and the Gateway URL environment variables match the ClusterIP Service names and ports.
+
+## Required screenshots
+Place genuine screenshots in `screenshots/`:
+- `pods.png`: all four Pods Ready and the Deployments/Services visible
+- `logs.png`: service startup logs
+- `service-test.png`: successful Gateway API requests and responses, including order creation/retrieval
+
+## Optional Ingress bonus
+Ingress is optional and is not claimed as completed in this submission unless an Ingress manifest is added and all requested host/path routes are tested successfully.
 
 ## Submission layout
 
@@ -32,126 +144,16 @@ submission/
 ├── deployments/
 │   ├── user-service.yaml
 │   ├── product-service.yaml
-│   └── order-service.yaml
+│   ├── order-service.yaml
 │   └── gateway-service.yaml
 ├── services/
 │   ├── user-service.yaml
 │   ├── product-service.yaml
 │   ├── order-service.yaml
 │   └── gateway-service.yaml
-├── ingress/                 # Optional bonus
-│   └── ingress.yaml
 ├── screenshots/
 │   ├── pods.png
 │   ├── logs.png
 │   └── service-test.png
 └── README.md
 ```
-
-## Prerequisites
-- Docker Desktop
-- Minikube
-- kubectl
-- Git
-- The four application container images available to the Minikube cluster
-
-## Deployment workflow
-
-1. Start Docker Desktop and wait until the Docker Engine is ready.
-2. Start Minikube using the Docker driver:
-
-   ```powershell
-   minikube start --driver=docker
-   ```
-
-3. Verify the cluster:
-
-   ```powershell
-   minikube status
-   kubectl get nodes
-   ```
-
-4. Build and make the four service images available to Minikube. Use the Dockerfiles from Skill Test 1. Ensure each manifest references the exact image name and tag available to the cluster.
-5. Review the image references, ports, environment variables, labels, selectors, resources, and probe paths in the Deployment YAML files.
-6. Apply the Deployments and Services:
-
-   ```powershell
-   kubectl apply -f .\deployments\
-   kubectl apply -f .\services\
-   ```
-
-7. Verify the resources:
-
-   ```powershell
-   kubectl get deployments
-   kubectl get services
-   kubectl get pods -o wide
-   ```
-
-## Service discovery and testing
-
-Each service is exposed internally as a Kubernetes ClusterIP Service. Other pods in the same namespace can resolve the service by its DNS name. The Gateway should call the internal service DNS names, not `localhost`:
-
-- `http://user-service:3000`
-- `http://product-service:3001`
-- `http://order-service:3002`
-
-Port-forward the Gateway Service to the local machine:
-
-```powershell
-kubectl port-forward service/gateway-service 3003:3003
-```
-
-In a second PowerShell window, test the Gateway endpoints supported by the application:
-
-```powershell
-Invoke-RestMethod http://localhost:3003/health
-Invoke-RestMethod http://localhost:3003/api/users
-Invoke-RestMethod http://localhost:3003/api/products
-Invoke-RestMethod http://localhost:3003/api/orders
-```
-
-Confirm the actual health route and API routes in the source code before relying on these examples. If the Gateway does not support these route paths or environment variables, update its configuration to match the application and Kubernetes Service DNS.
-
-## Logs and troubleshooting
-
-Useful commands:
-
-```powershell
-kubectl get pods -o wide
-kubectl describe pods
-kubectl logs deployment/gateway-service
-kubectl logs deployment/user-service
-kubectl get events --sort-by=.metadata.creationTimestamp
-```
-
-Common problems:
-- **ImagePullBackOff:** Verify image names, tags, registry access, and Minikube image availability.
-- **CrashLoopBackOff:** Inspect container logs and validate the start command and required environment variables.
-- **Probe failures:** Confirm the configured HTTP health path exists and listens on the declared container port.
-- **Gateway connection failures:** Confirm the Gateway uses Kubernetes Service DNS names and that target pods are Ready.
-
-## Required screenshots
-
-After a successful Minikube deployment, add genuine screenshots to `screenshots/`:
-
-1. **pods.png:** `kubectl get pods -o wide`, showing all four pods Ready.
-2. **logs.png:** Logs showing successful service communication.
-3. **service-test.png:** Successful port-forwarded endpoint requests and responses.
-
-Do not use placeholder images as assessment evidence.
-
-## Optional bonus: Ingress
-
-After the required Deployment, Service, documentation, and validation tasks are complete, the optional bonus can be attempted by enabling the Minikube Ingress controller and adding an Ingress resource. The requested paths are:
-
-- `/api/users` → User Service
-- `/api/products` → Product Service
-- `/api/orders` → Order Service
-- `/` → Gateway Service
-
-Verify the host-based rule and path mapping with actual requests before including it as completed work.
-
-## Completion status
-
-This README describes the planned workflow and required evidence. Update it with the actual image references, commands, test outputs, screenshots, and results after performing the Minikube deployment. Do not represent the assessment as completed until all required services have been deployed and verified.
