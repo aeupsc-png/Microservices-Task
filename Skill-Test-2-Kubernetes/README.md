@@ -1,8 +1,8 @@
-# Skill Test 2: Microservices Kubernetes Deployment
+# Microservices Kubernetes Deployment
 
 ## Project Overview
 
-This project containerizes and deploys a Node.js microservices application to a local Kubernetes cluster running on **Minikube**. It includes four independently deployed services, Kubernetes Service discovery, health probes, resource requests and limits, API testing through the Gateway, and an optional **NGINX Ingress bonus implementation**.
+This project containerizes and deploys a Node.js microservices application to a local Kubernetes cluster running on **Minikube**. It includes four independently deployed services, Kubernetes Service discovery, health probes, resource requests and limits, API testing through the Gateway, and **NGINX Ingress bonus implementation**.
 
 The deployment and tests were completed on an Ubuntu 24.04 EC2 host using Docker Engine, Minikube, and kubectl.
 
